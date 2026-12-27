@@ -78,6 +78,12 @@ public class MainScreen extends Screen {
             field("Min artış", y + 66, cfg.minRaise, s -> cfg.minRaise = s);
             field("Süre (sn)", y + 88, cfg.seconds, s -> cfg.seconds = s);
             controls(y + 110, half, State.Mode.AUCTION);
+            int third = (lw - 4) / 3;
+            button(px + 10, y + 132, third + 20, () -> Showcase.THEMES[Math.floorMod(cfg.theme, 4)],
+                    () -> cfg.theme = (cfg.theme + 1) % 4);
+            button(px + 32 + third, y + 132, third - 10, () -> "Önizle",
+                    () -> { Showcase.preview(); close(); });
+            button(px + 24 + 2 * third, y + 132, third - 14, () -> "Kâr", () -> client.setScreen(new ProfitScreen(this)));
             list(() -> State.refunds.size(), i -> {
                 var e = new ArrayList<>(State.refunds.entrySet()).get(i);
                 return e.getKey() + " $" + e.getValue();
