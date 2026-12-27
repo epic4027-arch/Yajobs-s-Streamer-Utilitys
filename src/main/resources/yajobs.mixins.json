@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.yajobs.tools.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["HeldItemMixin"],
+  "injectors": { "defaultRequire": 0 }
+}
