@@ -134,7 +134,7 @@ public final class State {
         info("Kazanan: " + name);
         var p = MinecraftClient.getInstance().player;
         if (p != null && Config.INSTANCE.autoTpa && name.matches(Parser.NAME))
-            p.networkHandler.sendChatCommand("tpa " + name);
+            p.networkHandler.sendChatCommand((Config.INSTANCE.useTp ? "tp " : "tpa ") + name);
     }
 
     public static void info(String s) {
