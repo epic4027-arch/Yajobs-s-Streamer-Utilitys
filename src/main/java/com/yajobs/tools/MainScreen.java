@@ -41,7 +41,7 @@ public class MainScreen extends Screen {
     @Override
     protected void init() {
         labels.clear();
-        pw = Math.min(360, width - 12);
+        pw = Math.min(400, width - 12);
         ph = Math.min(232, height - 8);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
@@ -54,6 +54,10 @@ public class MainScreen extends Screen {
             button(px + 10 + i * tw, py + 22, tw - 3, () -> tabs[n], () -> { tab = n; scroll = 0; clearAndInit(); })
                     .selected = () -> tab == n;
         }
+        int bx = px + pw - 142;
+        button(bx, py + 3, 42, () -> "Canlı", () -> client.setScreen(new LiveScreen(this)));
+        button(bx + 45, py + 3, 42, () -> "Yazılar", () -> client.setScreen(new TextScreen(this)));
+        button(bx + 90, py + 3, 42, () -> "Bilgi", () -> client.setScreen(new InfoScreen(this)));
         int y = py + 48, half = (lw - 2) / 2;
         if (tab == 0) {
             button(px + 10, y, lw, () -> "Item seç: " + stack(cfg.raffleItem).getName().getString(),
@@ -81,7 +85,7 @@ public class MainScreen extends Screen {
         } else if (tab == 2) {
             int full = pw - 20;
             lw = full;
-            labels.add(new Label("Ödeme mesajı ({isim} ve {miktar}):", px + 10, y));
+            labels.add(new Label("Özel ödeme formatı (boş = otomatik)", px + 10, y));
             var f = new TextFieldWidget(textRenderer, px + 10, y + 11, full, 18, Text.literal("format"));
             f.setMaxLength(120);
             f.setText(cfg.payFormat());
@@ -95,8 +99,13 @@ public class MainScreen extends Screen {
             addDrawableChild(t);
             field("Katılma", y + 84, cfg.joinWord, s -> cfg.joinWord = s);
             field("Teklif", y + 106, cfg.bidWord, s -> cfg.bidWord = s);
-            button(px + 10, y + 128, full, () -> "Kazanana otomatik /tpa: " + (cfg.autoTpa ? "Açık" : "Kapalı"),
+            int h = (full - 2) / 2;
+            button(px + 10, y + 128, h, () -> "Otomatik ışınlanma: " + (cfg.autoTpa ? "Açık" : "Kapalı"),
                     () -> cfg.autoTpa = !cfg.autoTpa);
+            button(px + 12 + h, y + 128, h, () -> "Komut: " + (cfg.useTp ? "/tp (yetkili)" : "/tpa (normal)"),
+                    () -> cfg.useTp = !cfg.useTp);
+            button(px + 10, y + 150, full, () -> "Son para mesajlarını kopyala (" + YajobsMod.recent.size() + ")",
+                    () -> client.keyboard.setClipboard(String.join("\n", YajobsMod.recent)));
         }
     }
 
@@ -135,7 +144,7 @@ public class MainScreen extends Screen {
         super.render(c, mx, my, delta);
         c.drawTextWithShadow(textRenderer, title, px + 10, py + 9, 0xFF9FE3FF);
         if (State.mode != State.Mode.NONE)
-            c.drawTextWithShadow(textRenderer, State.secondsLeft() + " sn", px + pw - 45, py + 9, 0xFFFFE066);
+            c.drawTextWithShadow(textRenderer, State.secondsLeft() + " sn", px + pw - 45, py + ph - 14, 0xFFFFE066);
         for (var l : labels) c.drawTextWithShadow(textRenderer, l.text, l.x, l.y, 0xFFD8EEFF);
         if (tab == 0) {
             c.drawItem(stack(cfg.raffleItem), rx, py + 44);
@@ -146,7 +155,7 @@ public class MainScreen extends Screen {
             String s = State.leader == null ? "Henüz teklif yok" : "En yüksek: " + State.leader + " $" + State.highest;
             c.drawTextWithShadow(textRenderer, s, px + 10, py + ph - 14, 0xFFFFE066);
         } else if (tab == 2) {
-            var p = Parser.payment(test, cfg.payFormat());
+            var p = Parser.detect(test, cfg.payFormat());
             c.drawTextWithShadow(textRenderer, p == null ? "Eşleşme yok" : p.name() + " → $" + p.amount(),
                     px + 10, py + 115, p == null ? 0xFFFF8080 : 0xFF80FF90);
         } else {
