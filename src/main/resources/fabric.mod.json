@@ -6,6 +6,7 @@
   "description": "Yayıncılar için çekiliş ve açık artırma araçları.",
   "authors": ["Yajobs"],
   "environment": "client",
+  "icon": "assets/yajobs/icon.png",
   "mixins": ["yajobs.mixins.json"],
   "entrypoints": { "client": ["com.yajobs.tools.YajobsMod"] },
   "depends": { "fabricloader": ">=0.18.0", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*" }
