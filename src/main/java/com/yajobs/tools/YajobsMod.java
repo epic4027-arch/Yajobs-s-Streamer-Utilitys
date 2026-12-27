@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -32,12 +33,21 @@ public class YajobsMod implements ClientModInitializer {
         KeyBinding knifeInspect = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Bıçağı incele", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
 
+        KeyBinding showType = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "Vitrin türü (fanus/ekran)", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, category));
+        WorldRenderEvents.BEFORE_ENTITIES.register(Showcase::world);
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (key.wasPressed())
                 if (client.currentScreen == null) client.setScreen(new MainScreen());
             while (mic.wasPressed()) Obs.toggleMic();
             while (knifeNext.wasPressed()) Knives.cycle();
             while (knifeInspect.wasPressed()) Knives.inspect();
+            while (showType.wasPressed()) {
+                Config.INSTANCE.fanus = !Config.INSTANCE.fanus;
+                Config.INSTANCE.save();
+                State.info("Vitrin: " + (Config.INSTANCE.fanus ? "müze fanusu" : "ekran"));
+            }
             State.tick();
         });
 
@@ -71,6 +81,8 @@ public class YajobsMod implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             if (!State.paused) State.togglePause();
             State.spinning = false;
+            State.cancelPending();
+            Showcase.clear();
         });
 
         HudElementRegistry.addLast(Identifier.of("yajobs", "hud"), (ctx, counter) -> {
