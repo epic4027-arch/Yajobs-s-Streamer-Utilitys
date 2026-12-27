@@ -10,6 +10,7 @@ import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.text.Text;
 import net.minecraft.util.math.RotationAxis;
 
 /** Özgün bıçak modelleri: küçük blok parçalarından çizilir, sadece sende görünür. */
@@ -30,7 +31,8 @@ public final class Knives {
         c.knife = (c.knife + 1) % NAMES.length;
         c.save();
         inspectAt = 0;
-        State.info("Bıçak: " + NAMES[c.knife]);
+        var player = MinecraftClient.getInstance().player;
+        if (player != null) player.sendMessage(Text.literal("Bıçak: " + NAMES[c.knife]), true);
     }
 
     public static void inspect() { inspectAt = System.currentTimeMillis(); }
@@ -64,6 +66,45 @@ public final class Knives {
                 box(body, (x + nx) / 2, (y + ny) / 2, 0, w, 3f, 1f, angle);
                 box(edge, (x + nx) / 2 - (float) Math.cos(a) * w / 2, (y + ny) / 2 - (float) Math.sin(a) * w / 2,
                         0, 0.6f, 3f, 0.6f, angle);
+                x = nx;
+                y = ny;
+                angle += bend;
+            }
+        }
+
+        /** Pürüzsüz ağız: satırlar {y, sol, sağ}; ince dilimlerle doldurulur */
+        void blade(ItemStack body, ItemStack edge, ItemStack spine, float[][] o) {
+            float step = 0.6f;
+            for (float y = o[0][0] + step / 2; y < o[o.length - 1][0]; y += step) {
+                int i = 0;
+                while (i < o.length - 2 && y > o[i + 1][0]) i++;
+                float k = (y - o[i][0]) / (o[i + 1][0] - o[i][0]);
+                float l = o[i][1] + (o[i + 1][1] - o[i][1]) * k, rr = o[i][2] + (o[i + 1][2] - o[i][2]) * k;
+                box(body, (l + rr) / 2, y, 0, rr - l, step, 0.8f, 0);
+                box(edge, l - 0.2f, y, 0, 0.4f, step, 0.4f, 0);
+                box(spine, rr + 0.2f, y, 0, 0.4f, step, 1f, 0);
+            }
+        }
+
+        /** Yumuşak halka */
+        void loop(ItemStack s, float cx, float cy, float radius, float thick) {
+            for (int i = 0; i < 24; i++) {
+                double a = i * Math.PI / 12;
+                box(s, cx + (float) Math.cos(a) * radius, cy + (float) Math.sin(a) * radius, 0,
+                        thick, radius * 0.3f, thick, i * 15);
+            }
+        }
+
+        /** Karambit tipi kanca ağız */
+        void hook(ItemStack body, ItemStack edge, float x, float y, float angle, float bend, int n, float width) {
+            for (int i = 0; i < n; i++) {
+                float w = width * (1 - i / (n + 0.3f));
+                double a = Math.toRadians(angle);
+                float nx = x - (float) Math.sin(a) * 1.1f, ny = y + (float) Math.cos(a) * 1.1f;
+                float mx = (x + nx) / 2, my = (y + ny) / 2;
+                float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
+                box(body, mx, my, 0, w, 1.3f, 0.8f, angle);
+                box(edge, mx - cos * (w / 2 + 0.15f), my - sin * (w / 2 + 0.15f), 0, 0.4f, 1.3f, 0.4f, angle);
                 x = nx;
                 y = ny;
                 angle += bend;
@@ -108,50 +149,53 @@ public final class Knives {
         switch (knife) {
             case 1 -> { // Karambit: halkadan parmakta döner
                 if (inspecting) d.turn(0, -8, -720 * side * ease((t - 0.08f) / 0.45f));
-                d.ring(STEEL, 0, -8, 3, 1.4f);
-                d.box(BLACK, 0, -1, 0, 3.6f, 9, 2.2f, 0);
-                d.box(PURPLE, 0, -2.5f, 0, 3.8f, 1, 2.4f, 0);
-                d.box(PURPLE, 0, 1.5f, 0, 3.8f, 1, 2.4f, 0);
-                d.box(GOLD, 0, 4, 0, 4.4f, 1.4f, 2.4f, 0);
-                d.curve(PURPLE, EDGE, 0, 4.5f, 5, 15, 8, 4.5f);
+                d.loop(STEEL, 0, -9, 3, 1.2f);
+                for (int i = 0; i < 10; i++) // hafif kavisli sap
+                    d.box(BLACK, (float) Math.sin(i / 9.0 * Math.PI) * 0.8f, -5.6f + i, 0, 3.2f, 1, 2f, 0);
+                for (int i = 0; i < 3; i++) d.box(STEEL, 0.6f, -3.5f + i * 3, 0, 1, 1, 2.3f, 45);
+                d.box(GOLD, 0, 4.2f, 0, 4.4f, 1, 2.4f, 0);
+                d.hook(PURPLE, EDGE, 0, 4.7f, 0, 7.5f, 14, 4.2f);
             }
-            case 2 -> { // Kelebek: sapları açılıp kapanır, takla atar
+            case 2 -> { // Kelebek: kanallı saplar açılıp kapanır, takla atar
                 float a = inspecting ? 360 * 3 * ease((t - 0.08f) / 0.75f) : 0;
                 float b = inspecting ? 360 * 3 * ease((t - 0.16f) / 0.75f) : 0;
                 m.push();
                 if (inspecting) d.turn(0, 0, -360 * side * ease((t - 0.1f) / 0.7f));
-                d.box(STEEL, 0, 7, 0, 3, 13, 0.8f, 0);
-                d.box(EDGE, -1.6f, 7, 0, 0.6f, 13, 0.6f, 0);
-                d.box(STEEL, 0.7f, 14, 0, 1.5f, 2.5f, 0.8f, 25);
-                d.box(TEAL, 0, 7, 0, 0.8f, 9, 1, 0);
-                d.box(GOLD, 0, 0, 0, 4, 1.6f, 2, 0);
+                d.blade(STEEL, EDGE, GRAY, new float[][]{{0.8f, -1.3f, 1.3f}, {2.5f, -1.2f, 1.2f},
+                        {3.5f, -1.9f, 1.6f}, {11, -1.9f, 1.6f}, {13.5f, -2.1f, 0.9f}, {16, -1.3f, 0.3f},
+                        {18, -0.1f, 0.1f}});
+                d.box(TEAL, 0.2f, 7.5f, 0, 0.6f, 8, 1, 0);
                 for (int s = -1; s <= 1; s += 2) {
                     m.push();
-                    d.turn(s * 1.2f, 0, s * (s < 0 ? a : b));
-                    d.box(BLACK, s * 1.2f, -7, s * 0.6f, 1.8f, 13, 1.2f, 0);
-                    for (int i = 0; i < 4; i++) d.box(TEAL, s * 1.2f, -3 - i * 3, s * 1.3f, 1, 1.4f, 0.4f, 0);
-                    d.box(GOLD, s * 1.2f, -13.8f, s * 0.6f, 2, 1.2f, 1.4f, 0);
+                    d.turn(s * 1.3f, 0, s * (s < 0 ? a : b));
+                    d.box(BLACK, s * 0.65f, -7, s * 0.4f, 0.6f, 14, 1.3f, 0);
+                    d.box(BLACK, s * 1.95f, -7, s * 0.4f, 0.6f, 14, 1.3f, 0);
+                    for (int i = 0; i < 5; i++) d.box(TEAL, s * 1.3f, -2 - i * 2.6f, s * 0.4f, 0.8f, 0.8f, 1.1f, 0);
+                    d.box(STEEL, s * 1.3f, 0, s * 0.4f, 0.8f, 0.8f, 1.8f, 45);
+                    d.box(STEEL, s * 1.3f, -14.4f, s * 0.4f, 2, 1, 1.5f, 0);
+                    if (s > 0) d.box(GOLD, 1.3f, -15.5f, 0.4f, 0.8f, 1.4f, 0.8f, 0);
                     m.pop();
                 }
                 m.pop();
             }
-            case 3 -> { // İskelet: içi boş sap
-                if (inspecting) d.turn(0, -4, 360 * side * ease((t - 0.1f) / 0.4f));
-                d.ring(GRAY, 0, -13, 2.6f, 1.2f);
-                d.box(GRAY, -1.8f, -4.5f, 0, 1, 12, 1.6f, 0);
-                d.box(GRAY, 1.8f, -4.5f, 0, 1, 12, 1.6f, 0);
-                for (int i = 0; i < 4; i++) d.box(RED, 0, -9 + i * 3.4f, 0, 3.6f, 0.9f, 1.4f, i % 2 == 0 ? 20 : -20);
-                d.box(BLACK, 0, 2, 0, 6, 1.6f, 2, 0);
-                d.box(STEEL, 0, 9, 0, 3.8f, 12.5f, 0.9f, 0);
-                d.box(BLACK, 0.5f, 8.5f, 0, 0.9f, 9, 1.1f, 0);
-                d.box(EDGE, -2, 9, 0, 0.6f, 12.5f, 0.6f, 0);
-                d.curve(STEEL, EDGE, 0, 15, 4, 8, 3, 3.6f);
+            case 3 -> { // İskelet: delikli tang, parmak halkası, ip sargı
+                if (inspecting) d.turn(0, -12, 360 * side * ease((t - 0.1f) / 0.4f));
+                d.loop(GRAY, 0, -12.5f, 2.6f, 1.2f);
+                d.box(GRAY, -1.5f, -4.5f, 0, 0.9f, 11.5f, 1.2f, 0);
+                d.box(GRAY, 1.5f, -4.5f, 0, 0.9f, 11.5f, 1.2f, 0);
+                for (float y : new float[]{-10, -5.5f, -1, 1}) d.box(GRAY, 0, y, 0, 2.2f, 1, 1.2f, 0);
+                for (int i = 0; i < 5; i++) d.box(RED, 0, -9 + i * 0.7f, 0, 4.2f, 0.6f, 1.6f, i % 2 == 0 ? 8 : -8);
+                d.box(BLACK, 0, 2, 0, 5.2f, 1, 1.6f, 0);
+                d.blade(STEEL, EDGE, GRAY, new float[][]{{2.5f, -1.6f, 1.6f}, {9, -2, 1.6f}, {13, -2.1f, 1.6f},
+                        {16, -1.5f, 1.1f}, {18.5f, 0.1f, 0.6f}});
+                for (int i = 0; i < 4; i++) d.box(STEEL, 2, 3.5f + i * 1.2f, 0, 0.8f, 0.8f, 0.8f, 45);
+                d.box(BLACK, 0.2f, 8.8f, 0, 0.7f, 5, 1, 0);
             }
             default -> { // Su Orağı: zincir savrulur, su damlaları döner
                 d.box(BLACK, 0, -4, 0, 2.6f, 13, 2.2f, 0);
                 for (int i = 0; i < 4; i++) d.box(ICE, 0, -8.5f + i * 3, 0, 2.9f, 0.8f, 2.5f, 25);
                 d.box(GOLD, 0, 3, 0, 4, 2, 2.8f, 0);
-                d.curve(ICE, GLOW, 0, 4, -10, 17, 8, 5);
+                d.hook(ICE, GLOW, 0, 4, -10, 8.5f, 16, 5);
                 float swing = inspecting ? 360 * 3 * ease((t - 0.05f) / 0.8f) : (float) Math.sin(now / 450.0) * 12;
                 m.push();
                 d.turn(0, -11, swing * side);
