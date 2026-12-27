@@ -130,7 +130,7 @@ public final class State {
                 paid.forEach((n, v) -> { if (!n.equals(leader)) refunds.merge(n, v, Long::sum); });
                 paid.clear();
                 // Sahne animasyonu oynasın, ışınlanma 2,5 sn sonra gitsin
-                if (leader != null) { lastWinner = leader; info("Kazanan: " + leader); tpaName = leader; tpaAt = System.currentTimeMillis() + 2500; }
+                if (leader != null) { lastWinner = leader; info("Kazanan: " + leader); tpaName = leader; tpaAt = System.currentTimeMillis() + (Config.INSTANCE.theme == 1 ? 4800 : 2500); }
             }
         }
         if (spinning && System.currentTimeMillis() - spinStart >= SPIN_MS) {
