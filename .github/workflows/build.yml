@@ -9,6 +9,15 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '9.2.1' }
+      - name: Dosyalari yerine koy
+        run: |
+          J=src/main/java/com/yajobs/tools
+          L=src/main/resources/assets/yajobs/lang
+          mkdir -p $J $L
+          for f in *.java; do if [ -f "$f" ]; then mv "$f" $J/; fi; done
+          if [ -f fabric.mod.json ]; then mv fabric.mod.json src/main/resources/; fi
+          for f in tr_tr.json en_us.json; do if [ -f "$f" ]; then mv "$f" $L/; fi; done
+          find src -type f
       - run: gradle build
       - uses: actions/upload-artifact@v4
         with: { name: mod-jar, path: build/libs/*.jar }
