@@ -10,7 +10,7 @@ dependencies {
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
 
-// Tüm dosyalar ana dizinde
+
 tasks.named('compileJava') {
     setSource(files('Config.java', 'ItemScreen.java', 'MainScreen.java', 'Parser.java',
             'State.java', 'Ui.java', 'WheelScreen.java', 'YajobsMod.java'))
