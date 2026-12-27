@@ -1,5 +1,6 @@
 package com.yajobs.tools;
 
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -13,6 +14,8 @@ import java.util.function.Supplier;
 
 public class MainScreen extends Screen {
     private static int tab;
+    private static final Identifier LOGO = Identifier.of("yajobs", "icon.png");
+    private final long openedAt = System.currentTimeMillis();
     private final Config cfg = Config.INSTANCE;
     private int px, py, pw, ph, lw, rx, scroll;
     private String test = "";
@@ -172,6 +175,22 @@ public class MainScreen extends Screen {
             for (int i = 0; i < help.length; i++)
                 c.drawTextWithShadow(textRenderer, help[i], px + 10, py + 52 + i * 16, 0xFFFFFFFF);
         }
+        drawIntro(c);
+    }
+
+    /** Logo yukarıdan yaylanarak iner, biraz durur, sonra uçup gider. */
+    private void drawIntro(DrawContext c) {
+        long t = System.currentTimeMillis() - openedAt;
+        if (t > 2200) return;
+        float in = Math.min(1f, t / 600f) - 1f;
+        float drop = 1f + 2.7f * in * in * in + 1.7f * in * in;
+        float out = Math.max(0f, (t - 1600) / 600f);
+        float y = -100 + (height / 2f + 100) * drop - out * out * (height / 2f + 120);
+        var m = c.getMatrices();
+        m.pushMatrix();
+        m.translate(width / 2f, y);
+        c.drawTexture(RenderPipelines.GUI_TEXTURED, LOGO, -96, -96, 0, 0, 192, 192, 192, 192);
+        m.popMatrix();
     }
 
     @Override public void removed() { cfg.save(); }
