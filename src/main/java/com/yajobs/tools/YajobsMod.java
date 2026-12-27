@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -28,26 +27,17 @@ public class YajobsMod implements ClientModInitializer {
         KeyBinding mic = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Mikrofon aç/kapat (OBS)", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 
-        KeyBinding knifeNext = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "Bıçak değiştir", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, category));
-        KeyBinding knifeInspect = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "Bıçağı incele", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
-
-        KeyBinding showType = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "Vitrin türü (fanus/ekran)", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, category));
-        WorldRenderEvents.BEFORE_ENTITIES.register(Showcase::world);
+        KeyBinding inspect = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "Bıçağı incele", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, category));
+        KeyBinding knife = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "Bıçak değiştir", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, category));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (key.wasPressed())
                 if (client.currentScreen == null) client.setScreen(new MainScreen());
             while (mic.wasPressed()) Obs.toggleMic();
-            while (knifeNext.wasPressed()) Knives.cycle();
-            while (knifeInspect.wasPressed()) Knives.inspect();
-            while (showType.wasPressed()) {
-                Config.INSTANCE.fanus = !Config.INSTANCE.fanus;
-                Config.INSTANCE.save();
-                State.info("Vitrin: " + (Config.INSTANCE.fanus ? "müze fanusu" : "ekran"));
-            }
+            while (inspect.wasPressed()) Knives.inspect();
+            while (knife.wasPressed()) Knives.cycle();
             State.tick();
         });
 
@@ -58,6 +48,14 @@ public class YajobsMod implements ClientModInitializer {
                 recent.add((overlay ? "[bar] " : "") + line);
                 if (recent.size() > 20) recent.poll();
             }
+            long sent = Parser.sent(line);
+            if (sent > 0) {
+                String k = "-" + line;
+                long now = System.currentTimeMillis();
+                if (!(k.equals(lastPay) && overlay != lastOverlay && now - lastPayAt < 1500)) Profit.out(sent);
+                lastPay = k; lastPayAt = now; lastOverlay = overlay;
+                return;
+            }
             var pay = Parser.detect(line, Config.INSTANCE.payFormat());
             if (pay != null) {
                 // Aynı ödeme hem sohbette hem action bar'da görünürse bir kez say
@@ -65,6 +63,7 @@ public class YajobsMod implements ClientModInitializer {
                 long now = System.currentTimeMillis();
                 if (k.equals(lastPay) && overlay != lastOverlay && now - lastPayAt < 1500) return;
                 lastPay = k; lastPayAt = now; lastOverlay = overlay;
+                Profit.in(pay.amount(), State.mode == State.Mode.AUCTION && Config.INSTANCE.moneyAuction);
                 State.onPayment(pay.name(), pay.amount());
                 return;
             }
@@ -81,8 +80,7 @@ public class YajobsMod implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             if (!State.paused) State.togglePause();
             State.spinning = false;
-            State.cancelPending();
-            Showcase.clear();
+            State.cancelTeleport();
         });
 
         HudElementRegistry.addLast(Identifier.of("yajobs", "hud"), (ctx, counter) -> {
