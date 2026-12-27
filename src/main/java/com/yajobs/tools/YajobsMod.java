@@ -71,6 +71,7 @@ public class YajobsMod implements ClientModInitializer {
             if (mc.currentScreen != null) return;
             TextScreen.drawTexts(ctx);
             Live.draw(ctx);
+            Showcase.draw(ctx);
             if (State.mode == State.Mode.NONE) return;
             String s = (State.mode == State.Mode.RAFFLE
                     ? "Çekiliş: " + State.players.size() + " kişi"
