@@ -9,14 +9,33 @@ public final class Parser {
     /** 1k, 1.5m, 2b, 1,000 -> sayı; geçersizse -1 */
     public static long amount(String s) {
         if (s == null) return -1;
-        Matcher m = Pattern.compile("^\\$?(\\d+(?:\\.\\d+)?)([kmb]?)$")
+        Matcher m = Pattern.compile("^\\$?(\\d+(?:\\.\\d+)?)([kmbt]?)$")
                 .matcher(s.trim().replace(",", "").toLowerCase(Locale.ROOT));
         if (!m.matches()) return -1;
-        double mul = switch (m.group(2)) { case "k" -> 1e3; case "m" -> 1e6; case "b" -> 1e9; default -> 1; };
+        double mul = switch (m.group(2)) { case "k" -> 1e3; case "m" -> 1e6; case "b" -> 1e9; case "t" -> 1e12; default -> 1; };
         return Math.round(Double.parseDouble(m.group(1)) * mul);
     }
 
     public record Payment(String name, long amount) {}
+
+    private static final String AMT = "\\$\\s?(?<a>[0-9][0-9.,]*\\s?[KMBTkmbt]?)";
+    private static final Pattern[] AUTO = {
+        Pattern.compile("^(?<n>" + NAME + ") (?:has )?paid you " + AMT + "\\.?$"),
+        Pattern.compile("^You were paid " + AMT + " by (?<n>" + NAME + ")\\.?$")
+    };
+
+    /** Önce DonutSMP kalıpları, olmazsa özel format. Satırın tamamı uymalı. */
+    public static Payment detect(String line, String custom) {
+        for (Pattern p : AUTO) {
+            Matcher m = p.matcher(line.trim());
+            if (!m.matches()) continue;
+            String a = m.group("a").replace(" ", "");
+            if (a.endsWith(".") || a.endsWith(",")) a = a.substring(0, a.length() - 1);
+            long v = amount(a);
+            if (v > 0) return new Payment(m.group("n"), v);
+        }
+        return custom.isBlank() ? null : payment(line, custom);
+    }
 
     /** Satırın TAMAMI formata uymalı; böylece sohbete yazılan sahte mesaj sayılmaz. */
     public static Payment payment(String line, String format) {
@@ -26,7 +45,7 @@ public final class Parser {
         int last = 0;
         while (t.find()) {
             re.append(Pattern.quote(format.substring(last, t.start())));
-            re.append(t.group().equals("{isim}") ? "(?<n>" + NAME + ")" : "(?<a>[0-9][0-9.,]*[kKmMbB]?)");
+            re.append(t.group().equals("{isim}") ? "(?<n>" + NAME + ")" : "(?<a>[0-9][0-9.,]*[kKmMbBtT]?)");
             last = t.end();
         }
         re.append(Pattern.quote(format.substring(last)));
