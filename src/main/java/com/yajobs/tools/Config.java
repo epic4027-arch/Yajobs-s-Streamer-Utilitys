@@ -10,6 +10,7 @@ public class Config {
     public static final String DEFAULT_PAY = "";
     public boolean useTp, chatToGame;
     public int knife; // 0 = normal kılıç
+    public boolean fanus = true; // false = ekran vitrini
     public String twitch = "", youtube = "", tiktok = "", kick = "";
     public String obsPort = "4455", obsPassword = "", micName = "Mic/Aux";
     public static class Txt {
