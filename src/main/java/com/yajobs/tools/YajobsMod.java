@@ -27,10 +27,17 @@ public class YajobsMod implements ClientModInitializer {
         KeyBinding mic = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Mikrofon aç/kapat (OBS)", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 
+        KeyBinding knifeNext = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "Bıçak değiştir", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, category));
+        KeyBinding knifeInspect = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "Bıçağı incele", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (key.wasPressed())
                 if (client.currentScreen == null) client.setScreen(new MainScreen());
             while (mic.wasPressed()) Obs.toggleMic();
+            while (knifeNext.wasPressed()) Knives.cycle();
+            while (knifeInspect.wasPressed()) Knives.inspect();
             State.tick();
         });
 
