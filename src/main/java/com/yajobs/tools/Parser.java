@@ -6,14 +6,23 @@ import java.util.regex.*;
 public final class Parser {
     public static final String NAME = "\\.?[A-Za-z0-9_]{1,16}";
 
-    /** 1k, 1.5m, 2b, 1,000 -> sayı; geçersizse -1 */
+    /** 1k, 1.5m, 2b, 1,000, 1.000, 1.000,50 -> sayı; geçersizse -1 */
     public static long amount(String s) {
         if (s == null) return -1;
-        Matcher m = Pattern.compile("^\\$?(\\d+(?:\\.\\d+)?)([kmbt]?)$")
-                .matcher(s.trim().replace(",", "").toLowerCase(Locale.ROOT));
+        Matcher m = Pattern.compile("^\\$?\\s?([0-9][0-9.,]*?)\\s?([kmbt]?)$")
+                .matcher(s.trim().toLowerCase(Locale.ROOT));
         if (!m.matches()) return -1;
-        double mul = switch (m.group(2)) { case "k" -> 1e3; case "m" -> 1e6; case "b" -> 1e9; case "t" -> 1e12; default -> 1; };
-        return Math.round(Double.parseDouble(m.group(1)) * mul);
+        String n = m.group(1), suffix = m.group(2);
+        if (suffix.isEmpty() && n.matches("\\d{1,3}([.,]\\d{3})+([.,]\\d{1,2})?")) {
+            // Binlik ayraçları sil; sondaki 1-2 hane varsa ondalıktır
+            Matcher dec = Pattern.compile("[.,](\\d{1,2})$").matcher(n);
+            String tail = "";
+            if (dec.find()) { tail = "." + dec.group(1); n = n.substring(0, dec.start()); }
+            n = n.replaceAll("[.,]", "") + tail;
+        } else n = n.replace(',', '.');
+        double mul = switch (suffix) { case "k" -> 1e3; case "m" -> 1e6; case "b" -> 1e9; case "t" -> 1e12; default -> 1; };
+        try { return Math.round(Double.parseDouble(n) * mul); }
+        catch (NumberFormatException e) { return -1; }
     }
 
     public record Payment(String name, long amount) {}
@@ -21,6 +30,8 @@ public final class Parser {
     private static final String AMT = "\\$\\s?(?<a>[0-9][0-9.,]*\\s?[KMBTkmbt]?)";
     private static final Pattern[] AUTO = {
         Pattern.compile("^(?<n>" + NAME + ") (?:has )?paid you " + AMT + "\\.?$"),
+        // CubixoraPaycore (lang.yml "received")
+        Pattern.compile("^Aldığın: " + AMT + " gönderen: (?<n>" + NAME + ")\\.?$"),
         Pattern.compile("^You were paid " + AMT + " by (?<n>" + NAME + ")\\.?$")
     };
 
