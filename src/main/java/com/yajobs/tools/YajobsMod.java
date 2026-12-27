@@ -39,6 +39,7 @@ public class YajobsMod implements ClientModInitializer {
             while (inspect.wasPressed()) Knives.inspect();
             while (knife.wasPressed()) Knives.cycle();
             State.tick();
+            Showcase.tick(client);
         });
 
         // Sistem mesajları (action bar dahil): ödeme + eklentili sunucu sohbeti
@@ -88,8 +89,7 @@ public class YajobsMod implements ClientModInitializer {
             if (mc.currentScreen != null) return;
             TextScreen.drawTexts(ctx);
             Live.draw(ctx);
-            Showcase.draw(ctx);
-            if (State.mode == State.Mode.NONE) return;
+            if (State.mode != State.Mode.RAFFLE) return;
             String s = (State.mode == State.Mode.RAFFLE
                     ? "Çekiliş: " + State.players.size() + " kişi"
                     : "Artırma: " + (State.leader == null ? "teklif yok" : State.leader + " $" + State.highest))
