@@ -13,24 +13,45 @@ import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class YajobsMod implements ClientModInitializer {
+    public static final java.util.ArrayDeque<String> recent = new java.util.ArrayDeque<>();
+    private static String lastPay = "";
+    private static long lastPayAt;
+    private static boolean lastOverlay;
+
     @Override
     public void onInitializeClient() {
         var category = KeyBinding.Category.create(Identifier.of("yajobs", "main"));
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.yajobs.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
 
+        KeyBinding mic = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "Mikrofon aç/kapat (OBS)", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (key.wasPressed())
                 if (client.currentScreen == null) client.setScreen(new MainScreen());
+            while (mic.wasPressed()) Obs.toggleMic();
             State.tick();
         });
 
-        // Sistem mesajları: ödeme + eklentili sunucu sohbeti
+        // Sistem mesajları (action bar dahil): ödeme + eklentili sunucu sohbeti
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            String line = message.getString().replaceAll("§.", "").replace('\u00a0', ' ').trim();
+            if (line.contains("$") || line.contains("paid")) {
+                recent.add((overlay ? "[bar] " : "") + line);
+                if (recent.size() > 20) recent.poll();
+            }
+            var pay = Parser.detect(line, Config.INSTANCE.payFormat());
+            if (pay != null) {
+                // Aynı ödeme hem sohbette hem action bar'da görünürse bir kez say
+                String k = pay.name() + pay.amount();
+                long now = System.currentTimeMillis();
+                if (k.equals(lastPay) && overlay != lastOverlay && now - lastPayAt < 1500) return;
+                lastPay = k; lastPayAt = now; lastOverlay = overlay;
+                State.onPayment(pay.name(), pay.amount());
+                return;
+            }
             if (overlay) return;
-            String line = message.getString().replaceAll("§.", "");
-            var pay = Parser.payment(line, Config.INSTANCE.payFormat());
-            if (pay != null) { State.onPayment(pay.name(), pay.amount()); return; }
             var chat = Parser.chat(line);
             if (chat != null) State.onChat(chat.name(), chat.text());
         });
@@ -47,7 +68,10 @@ public class YajobsMod implements ClientModInitializer {
 
         HudElementRegistry.addLast(Identifier.of("yajobs", "hud"), (ctx, counter) -> {
             var mc = MinecraftClient.getInstance();
-            if (State.mode == State.Mode.NONE || mc.currentScreen != null) return;
+            if (mc.currentScreen != null) return;
+            TextScreen.drawTexts(ctx);
+            Live.draw(ctx);
+            if (State.mode == State.Mode.NONE) return;
             String s = (State.mode == State.Mode.RAFFLE
                     ? "Çekiliş: " + State.players.size() + " kişi"
                     : "Artırma: " + (State.leader == null ? "teklif yok" : State.leader + " $" + State.highest))
