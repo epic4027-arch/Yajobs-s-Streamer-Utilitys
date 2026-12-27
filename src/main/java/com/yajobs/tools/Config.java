@@ -7,7 +7,16 @@ import java.nio.file.*;
 import java.util.*;
 
 public class Config {
-    public static final String DEFAULT_PAY = "{isim} paid you ${miktar}.";
+    public static final String DEFAULT_PAY = "";
+    public boolean useTp, chatToGame;
+    public String twitch = "", youtube = "", tiktok = "", kick = "";
+    public String obsPort = "4455", obsPassword = "", micName = "Mic/Aux";
+    public static class Txt {
+        public String text = "Yeni yazı";
+        public float x = 0.5f, y = 0.1f, scale = 1.5f;
+        public int color;
+    }
+    public List<Txt> texts = new ArrayList<>();
     public Map<String, String> payFormats = new HashMap<>();
     public String joinWord = "!katil", bidWord = "!teklif";
     public String minPay = "1k", startPrice = "1k", minRaise = "100", seconds = "60";
