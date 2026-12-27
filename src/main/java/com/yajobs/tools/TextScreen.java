@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screen.Screen;
 public class TextScreen extends Panel {
     private static final int[] COLORS = {0xFFFFFFFF, 0xFFFFE066, 0xFF4FC3F7, 0xFFFF6B8B, 0xFF66DD77, 0xFFB085F5};
     private static int sel;
+    private boolean moving;
 
     public TextScreen(Screen parent) {
         super("Ekran yazıları", parent);
@@ -33,6 +34,25 @@ public class TextScreen extends Panel {
         return list.get(sel);
     }
 
+    // Taşıma modunda panel gizlenir, sadece "Bitti" butonu kalır (yazının ters tarafında)
+    @Override
+    protected void init() {
+        var t = current();
+        if (moving && t != null) {
+            button(width / 2 - 30, t.y > 0.5f ? 4 : height - 22, 60, () -> "Bitti", () -> { moving = false; clearAndInit(); });
+        } else {
+            moving = false;
+            super.init();
+        }
+    }
+
+    private void place(Click click) {
+        var t = current();
+        if (t == null) return;
+        t.x = (float) Math.max(0, Math.min(1, click.x() / width));
+        t.y = (float) Math.max(0, Math.min(1, click.y() / height));
+    }
+
     @Override
     protected void build() {
         var list = Config.INSTANCE.texts;
@@ -48,29 +68,41 @@ public class TextScreen extends Panel {
         button(x, py + 72, q - 2, () -> "Küçült", () -> t.scale = Math.max(0.5f, t.scale - 0.25f));
         button(x + q, py + 72, q - 2, () -> "Büyüt", () -> t.scale = Math.min(6f, t.scale + 0.25f));
         button(x + 2 * q, py + 72, q - 2, () -> "Renk", () -> t.color++);
-        label(() -> "Yazı " + (sel + 1) + "/" + list.size(), x + 3 * q + 4, py + 77);
-        label(() -> "Yerini seçmek için panelin dışına tıkla.", x, py + 100);
+        button(x + 3 * q, py + 72, q - 2, () -> "Taşı", () -> { moving = true; clearAndInit(); });
+        label(() -> "Yazı " + (sel + 1) + "/" + list.size() + " - yerleştirmek için Taşı'ya bas", x, py + 100);
     }
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         if (super.mouseClicked(click, doubled)) return true;
-        var t = current();
-        if (t == null || (click.x() >= px && click.x() <= px + pw && click.y() >= py && click.y() <= py + ph)) return false;
-        t.x = (float) (click.x() / width);
-        t.y = (float) (click.y() / height);
+        if (!moving) return false;
+        place(click);
         return true;
+    }
+
+    @Override
+    public boolean mouseDragged(Click click, double dx, double dy) {
+        if (!moving) return super.mouseDragged(click, dx, dy);
+        place(click);
+        return true;
+    }
+
+    @Override
+    public void close() {
+        if (moving) { moving = false; clearAndInit(); } else super.close();
     }
 
     // Bulanıklık yok: yazının oyundaki hali net görünsün
     @Override
     public void renderBackground(DrawContext c, int mx, int my, float delta) {
-        Ui.glass(c, px, py, pw, ph);
+        if (!moving) Ui.glass(c, px, py, pw, ph);
     }
 
     @Override
     public void render(DrawContext c, int mx, int my, float delta) {
         drawTexts(c);
-        super.render(c, mx, my, delta);
+        if (!moving) super.render(c, mx, my, delta);
+        else for (var e : children())
+            if (e instanceof net.minecraft.client.gui.Drawable d) d.render(c, mx, my, delta);
     }
 }
