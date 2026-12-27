@@ -24,6 +24,12 @@ public final class State {
     public static boolean spinning;
     public static final long SPIN_MS = 6000;
 
+    /** Satış animasyonu bitince tp/tpa atılacak kazanan */
+    private static String pending;
+    private static long pendingAt;
+
+    public static void cancelPending() { pending = null; }
+
     public static long secondsLeft() {
         if (mode == Mode.NONE) return 0;
         long ms = paused ? left : endAt - System.currentTimeMillis();
@@ -33,6 +39,7 @@ public final class State {
     public static void start(Mode m) {
         Config c = Config.INSTANCE;
         long sec = Parser.amount(c.seconds);
+        if (pending != null) { info("Satış animasyonunun bitmesini bekle."); return; }
         if (sec <= 0 || sec > 86400) { info("Geçerli bir süre yaz (saniye)."); return; }
         if (mode != Mode.NONE || spinning) { info("Önce mevcut turu bitir veya sıfırla."); return; }
         if (m == Mode.RAFFLE && c.moneyRaffle && Parser.amount(c.minPay) <= 0) { info("Geçerli bir katılım ücreti yaz."); return; }
@@ -65,6 +72,8 @@ public final class State {
         paid.clear();
         leader = null;
         highest = 0;
+        pending = null;
+        Showcase.clear();
     }
 
     private static boolean open(Mode m) { return mode == m && !paused && secondsLeft() > 0; }
@@ -120,13 +129,23 @@ public final class State {
                 if (leader == null) info("Artırma bitti, geçerli teklif yok.");
                 paid.forEach((n, v) -> { if (!n.equals(leader)) refunds.merge(n, v, Long::sum); });
                 paid.clear();
-                if (leader != null) win(leader);
+                if (leader != null) {
+                    lastWinner = leader;
+                    pending = leader;
+                    pendingAt = System.currentTimeMillis() + Showcase.sell();
+                }
             }
         }
         if (spinning && System.currentTimeMillis() - spinStart >= SPIN_MS) {
             spinning = false;
             win(wheel.get(winnerIndex));
         }
+        if (pending != null && System.currentTimeMillis() >= pendingAt) {
+            String n = pending;
+            pending = null;
+            win(n);
+        }
+        Showcase.tick();
     }
 
     private static void win(String name) {
