@@ -70,6 +70,17 @@ public final class Parser {
         } catch (RuntimeException e) { return null; }
     }
 
+    private static final Pattern SENT = Pattern.compile(
+            "^(?:Ödediğin tutar: " + AMT + " alıcı: " + NAME + "|You paid " + NAME + " \\$\\s?(?<b>[0-9][0-9.,]*[KMBTkmbt]?))\\.?$");
+
+    /** Senin gönderdiğin para; eşleşmezse -1 */
+    public static long sent(String line) {
+        Matcher m = SENT.matcher(line.trim());
+        if (!m.matches()) return -1;
+        String a = m.group("a") != null ? m.group("a") : m.group("b");
+        return amount(a.replaceAll("[.,]$", ""));
+    }
+
     public record Chat(String name, String text) {}
 
     /** "[Rank] Ad: mesaj", "<Ad> mesaj", "Ad » mesaj" */
